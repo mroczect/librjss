@@ -3,7 +3,7 @@ name: release
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
 
 permissions:
   contents: write
@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # ── Linux ──────────────────────────────────────────────────
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             name: linux-x86_64
@@ -37,7 +36,6 @@ jobs:
             pkg: gcc-arm-linux-gnueabihf
             linker: arm-linux-gnueabihf-gcc
 
-          # ── Windows ────────────────────────────────────────────────
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             name: windows-x86_64
@@ -50,7 +48,6 @@ jobs:
             target: aarch64-pc-windows-msvc
             name: windows-aarch64
 
-          # ── macOS ──────────────────────────────────────────────────
           - os: macos-13
             target: x86_64-apple-darwin
             name: macos-x86_64
@@ -68,7 +65,6 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      # ── Setup Cross-Compiler (Linux only) ──────────────────────────
       - name: install cross linker
         if: matrix.cross
         run: |
