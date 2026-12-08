@@ -41,10 +41,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let doc = ambil_pengajuan(&client, &register_id).await?;
 
     std::fs::create_dir_all(&out_dir)
-        .map_err(|e| JssError::FileOperation(format!("mkdir gagal: {e}")))?;
+        .map_err(|e| JssError::FileOperation(format!("mkdir galat: {e}")))?;
 
     let mut berhasil = 0u32;
-    let mut gagal = 0u32;
+    let mut galat = 0u32;
     let mut dilewati = 0u32;
 
     for field in FIELD_FILE {
@@ -78,15 +78,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 berhasil += 1;
             }
             Err(e) => {
-                println!("  gagal: {}", e);
-                gagal += 1;
+                println!("  galat: {}", e);
+                galat += 1;
             }
         }
     }
 
     println!();
     println!("berhasil: {}", berhasil);
-    println!("gagal   : {}", gagal);
+    println!("galat   : {}", galat);
     println!("dilewati: {}", dilewati);
 
     Ok(())
@@ -119,7 +119,7 @@ fn nama_file(url: &str) -> Result<String, JssError> {
         .ok_or_else(|| JssError::Validation(format!("url tidak valid: {url}")))?;
 
     let terdecode = urlencoding::decode(bagian_akhir)
-        .map_err(|e| JssError::Validation(format!("decode url gagal: {e}")))?
+        .map_err(|e| JssError::Validation(format!("decode url galat: {e}")))?
         .into_owned();
 
     let bersih: String = terdecode

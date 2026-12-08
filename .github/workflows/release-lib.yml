@@ -14,22 +14,50 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # ── Linux ──────────────────────────────────────────────────
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             name: linux-x86_64
-          - os: ubuntu-latest
+
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             name: linux-aarch64
+
+          - os: ubuntu-latest
+            target: i686-unknown-linux-gnu
+            name: linux-i686
             cross: true
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            name: macos-arm64
-          - os: macos-13
-            target: x86_64-apple-darwin
-            name: macos-x86_64
+            pkg: gcc-i686-linux-gnu
+            linker: i686-linux-gnu-gcc
+
+          - os: ubuntu-latest
+            target: armv7-unknown-linux-gnueabihf
+            name: linux-armv7
+            cross: true
+            pkg: gcc-arm-linux-gnueabihf
+            linker: arm-linux-gnueabihf-gcc
+
+          # ── Windows ────────────────────────────────────────────────
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             name: windows-x86_64
+
+          - os: windows-latest
+            target: i686-pc-windows-msvc
+            name: windows-i686
+
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            name: windows-aarch64
+
+          # ── macOS ──────────────────────────────────────────────────
+          - os: macos-13
+            target: x86_64-apple-darwin
+            name: macos-x86_64
+
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            name: macos-arm64
 
     runs-on: ${{ matrix.os }}
 
@@ -40,12 +68,15 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # ── Setup Cross-Compiler (Linux only) ──────────────────────────
       - name: install cross linker
         if: matrix.cross
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> $GITHUB_ENV
+          sudo apt-get install -y ${{ matrix.pkg }}
+          # Convert target name to env var format (e.g. i686-unknown-linux-gnu -> I686_UNKNOWN_LINUX_GNU)
+          TARGET_ENV=$(echo "${{ matrix.target }}" | tr 'a-z-' 'A-Z_')
+          echo "CARGO_TARGET_${TARGET_ENV}_LINKER=${{ matrix.linker }}" >> $GITHUB_ENV
 
       - name: build ffi
         run: cargo build -p librjss-ffi --release --target ${{ matrix.target }}
@@ -59,18 +90,22 @@ jobs:
           mkdir -p dist/ffi dist/bin
           T=target/${{ matrix.target }}/release
 
-          cp $T/liblibrjss_ffi.so   dist/ffi/ 2>/dev/null || true
+          # Copy shared libraries (ignores errors if file doesn't exist for that OS)
+          cp $T/liblibrjss_ffi.so    dist/ffi/ 2>/dev/null || true
           cp $T/liblibrjss_ffi.dylib dist/ffi/ 2>/dev/null || true
-          cp $T/librjss_ffi.dll     dist/ffi/ 2>/dev/null || true
+          cp $T/librjss_ffi.dll      dist/ffi/ 2>/dev/null || true
 
-          cp $T/liblibrjss_ffi.a    dist/ffi/ 2>/dev/null || true
-          cp $T/librjss_ffi.lib     dist/ffi/ 2>/dev/null || true
+          # Copy static libraries / import libs
+          cp $T/liblibrjss_ffi.a     dist/ffi/ 2>/dev/null || true
+          cp $T/librjss_ffi.lib      dist/ffi/ 2>/dev/null || true
 
           cp librjss-ffi/include/librjss.h dist/ffi/
 
+          # Copy binary
           cp $T/verify_readonly     dist/bin/ 2>/dev/null || true
           cp $T/verify_readonly.exe dist/bin/ 2>/dev/null || true
 
+          # Archive FFI
           cd dist/ffi
           if [[ "${{ matrix.name }}" == windows-* ]]; then
             7z a ../../librjss-ffi-${{ github.ref_name }}-${{ matrix.name }}.zip .
@@ -79,6 +114,7 @@ jobs:
           fi
           cd ../..
 
+          # Rename binary
           cd dist/bin
           if [[ "${{ matrix.name }}" == windows-* ]]; then
             mv verify_readonly.exe verify_readonly-${{ github.ref_name }}-${{ matrix.name }}.exe
