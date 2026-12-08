@@ -3,7 +3,7 @@ use crate::client::RjssClient;
 use crate::handler::error::JssError;
 use tracing::warn;
 
-const MAX_REAUTH_ATTEMPTS: u32 = 3;
+const MAX_REAUTH_ATTEMPTS: u8 = 3;
 
 pub(crate) async fn ensure_session(client: &mut RjssClient) -> Result<(), JssError> {
     let mut attempts = 0;

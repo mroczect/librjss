@@ -11,8 +11,6 @@ use librjss::{AuthMode, ClientConfig, JssError, RjssClient};
 use secrecy::SecretString;
 use tokio::runtime::Runtime;
 
-// ───────────────────────── error codes ─────────────────────────
-
 pub const JSS_OK: i32 = 0;
 pub const JSS_ERR_CONFIG: i32 = -1;
 pub const JSS_ERR_VALIDATION: i32 = -2;
@@ -58,8 +56,6 @@ fn error_code(e: &JssError) -> i32 {
     }
 }
 
-// ───────────────────────── last-error slot ─────────────────────
-
 thread_local! {
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
 }
@@ -82,8 +78,6 @@ pub extern "C" fn jss_last_error() -> *const c_char {
 pub extern "C" fn jss_version() -> *const c_char {
     c"librjss-ffi 2.3.0".as_ptr()
 }
-
-// ───────────────────────── runtime & helpers ───────────────────
 
 fn runtime() -> &'static Runtime {
     static RT: OnceLock<Runtime> = OnceLock::new();
@@ -257,7 +251,6 @@ where
         Err(_) => handle_panic(),
     }
 }
-
 fn run_unit_op<F>(f: F) -> i32
 where
     F: FnOnce() -> Result<(), JssError>,
@@ -271,8 +264,6 @@ where
         Err(_) => handle_panic(),
     }
 }
-
-// ───────────────────────── lifecycle ───────────────────────────
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_new(cfg: *const JssClientConfig) -> *mut JssClient {
