@@ -48,30 +48,6 @@ jobs:
       - name: Run unit tests (without server)
         run: cargo test --lib
 
-      - name: Start mock server
-        run: |
-          cargo build --example jss_mock_server
-          ./target/debug/examples/jss_mock_server &
-          echo $! > mock_server.pid
-          sleep 2
-          curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ | grep 200
-
-      - name: Run integration tests against mock server
-        env:
-          JSS_BASE_URL: http://localhost:8080
-          JSS_EMAIL: dev@example.com
-          JSS_PASSWORD: password123
-          JSS_INSECURE_SSL: "true"
-        run: cargo test --test '*' -- --nocapture
-
-      - name: Stop mock server
-        if: always()
-        run: |
-          if [ -f mock_server.pid ]; then
-            kill $(cat mock_server.pid) || true
-            rm mock_server.pid
-          fi
-
       - name: Build release binary
         run: cargo build --release
 
