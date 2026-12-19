@@ -1,4 +1,7 @@
 use crate::client::RjssClient;
+use crate::client::auth::http_helpers::{
+    apply_auth_to_builder, apply_csrf_to_builder, build_join_url, required_session_csrf_token,
+};
 use crate::handler::error::JssError;
 use std::path::Path;
 use tracing::instrument;
@@ -17,14 +20,11 @@ impl RjssClient {
             return Err(JssError::Validation("Invalid file name".into()));
         }
 
-        let url = self
-            .base_url()
-            .join("/api/method/upload_file")
-            .map_err(|e| JssError::Parse(format!("Invalid URL: {e}")))?;
-
-        self.config.validate_joined_url(&url)?;
+        let url = build_join_url(self, "/api/method/upload_file")?;
 
         self.guard_check(&reqwest::Method::POST, &url)?;
+
+        let csrf_token = required_session_csrf_token(self)?;
 
         let part = reqwest::multipart::Part::bytes(file_content).file_name(file_name.to_string());
 
@@ -34,7 +34,14 @@ impl RjssClient {
             .text("docname", docname.to_string())
             .text("fieldname", fieldname.to_string());
 
-        let response = self.http.post(url).multipart(form).send().await?;
+        let request = self.http.post(url).multipart(form);
+
+        let request = apply_csrf_to_builder(&self.config.auth_mode, csrf_token.as_deref(), request);
+
+        let request = apply_auth_to_builder(&self.config.auth_mode, request);
+
+        let response = request.send().await?;
+
         let status = response.status();
         let body = response.text().await?;
 
@@ -47,34 +54,25 @@ impl RjssClient {
 
     #[instrument(skip(self))]
     pub async fn download_file(&self, file_url: &str) -> Result<Vec<u8>, JssError> {
-        if file_url.contains("..") {
-            return Err(JssError::Validation("Invalid file URL".into()));
-        }
+        let url = build_join_url(self, file_url)?;
 
-        let decoded = urlencoding::decode(file_url)
-            .map_err(|_| JssError::Validation("Invalid encoding in file URL".into()))?;
-        if decoded.contains("://") {
-            return Err(JssError::Validation(
-                "Absolute URL not allowed for file download".into(),
-            ));
-        }
-
-        let url = self
-            .base_url()
-            .join(&decoded)
-            .map_err(|e| JssError::Parse(format!("Invalid file URL: {e}")))?;
-
-        self.config.validate_joined_url(&url)?;
         self.guard_check(&reqwest::Method::GET, &url)?;
 
-        let response = self.http.get(url).send().await?;
+        let request = self.http.get(url);
+
+        let request = apply_auth_to_builder(&self.config.auth_mode, request);
+
+        let response = request.send().await?;
+
         let status = response.status();
+
         if !status.is_success() {
             let body = response.text().await?;
             return Err(JssError::from_api_response(status, &body));
         }
 
         let bytes = response.bytes().await?;
+
         Ok(bytes.to_vec())
     }
 
@@ -89,8 +87,10 @@ impl RjssClient {
         }
 
         let bytes = self.download_file(file_url).await?;
+
         std::fs::write(save_path, bytes)
             .map_err(|e| JssError::FileOperation(format!("Failed to save file: {e}")))?;
+
         Ok(())
     }
 }

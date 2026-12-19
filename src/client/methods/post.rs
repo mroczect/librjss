@@ -1,8 +1,7 @@
 use crate::client::RjssClient;
 use crate::client::auth::http_helpers::{
-    apply_auth_to_builder, backoff_config, build_join_url, classify_response,
+    apply_auth_to_builder, apply_csrf_to_builder, backoff_config, build_join_url, classify_response,
 };
-use crate::handler::config::AuthMode;
 use crate::handler::error::JssError;
 use backoff::future::retry;
 use secrecy::ExposeSecret;
@@ -15,7 +14,6 @@ pub(crate) async fn authenticated_post(
     body_json: &str,
 ) -> Result<String, JssError> {
     let url = build_join_url(client, path)?;
-
     client.guard_check(&reqwest::Method::POST, &url)?;
 
     let http = client.http.clone();
@@ -25,7 +23,6 @@ pub(crate) async fn authenticated_post(
         .session
         .as_ref()
         .map(|s| s.csrf_token.expose_secret().to_owned());
-    let is_session = matches!(&auth_mode, AuthMode::Session { .. });
     let trace_id = client.trace_id.clone();
 
     let op = || {
@@ -39,13 +36,10 @@ pub(crate) async fn authenticated_post(
                 .post(url)
                 .body(body)
                 .header("Content-Type", "application/json");
-            if is_session
-                && let Some(token) = &csrf
-                && !token.is_empty()
-            {
-                req = req.header("X-Frappe-CSRF-Token", token);
-            }
+
+            req = apply_csrf_to_builder(&auth_mode, csrf.as_deref(), req);
             req = apply_auth_to_builder(&auth_mode, req);
+
             let resp = req
                 .send()
                 .await
