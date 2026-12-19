@@ -4,20 +4,11 @@ use reqwest::{Method, Url};
 const ALLOWED_READ_ONLY_ENDPOINTS: &[(&str, &str)] = &[
     ("POST", "/api/method/login"),
     ("POST", "/api/method/logout"),
-    ("POST", "/api/method/frappe.sessions.get_csrf_token"),
-    ("POST", "/api/method/frappe.client.get_count"),
-    ("POST", "/api/method/frappe.client.get_list"),
-    ("POST", "/api/method/frappe.client.get_value"),
-    ("POST", "/api/method/frappe.client.get"),
-    ("POST", "/api/method/frappe.client.validate_link"),
-    ("POST", "/api/method/frappe.desk.reportview.get_list"),
+
     ("POST", "/api/method/frappe.desk.reportview.get_count"),
     ("POST", "/api/method/frappe.desk.search.search_link"),
     ("POST", "/api/method/frappe.utils.global_search.search"),
-    ("POST", "/api/method/frappe.desk.form.load.getdoc"),
-    ("POST", "/api/method/frappe.desk.form.load.getdoctype"),
     ("POST", "/api/method/frappe.desk.listview.get_list_settings"),
-    ("POST", "/api/method/frappe.desk.desktop.get_desktop_page"),
     ("POST", "/api/method/frappe.model.workflow.get_transitions"),
 ];
 
@@ -78,6 +69,28 @@ mod tests {
         );
     }
 
+    fn make_test_client() -> RjssClient {
+        let config = ClientConfig {
+            base_url: Url::parse("https://127.0.0.1:1").unwrap(),
+
+            auth_mode: AuthMode::Token {
+                api_key: "test-key".to_string(),
+                api_secret: SecretString::new(Box::from("test-secret")),
+            },
+
+            expected_sitename: None,
+            required_roles: vec![],
+            timeout_secs: 1,
+            max_retries: 0,
+            user_agent: "librjss-test".to_string(),
+            insecure_ssl: false,
+            readonly_guard: true,
+        };
+
+        RjssClient::new(config).unwrap()
+    }
+
+
     #[test]
     fn test_safe_http_methods_are_allowed() {
         let guard = ReadOnlyGuard::new();
@@ -114,15 +127,12 @@ mod tests {
     fn test_post_endpoint_requires_exact_path() {
         let guard = ReadOnlyGuard::new();
 
-        let allowed = make_url("/api/method/frappe.client.get_list?limit_page_length=20");
-
+        let allowed = make_url("/api/method/frappe.desk.reportview.get_count?limit_page_length=20");
         assert!(guard.check(&Method::POST, &allowed).is_ok());
 
-        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list.evil");
-
-        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list/extra");
-
-        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list/");
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count.evil");
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count/extra");
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count/");
     }
 
     #[test]
@@ -136,7 +146,7 @@ mod tests {
     fn test_mutation_methods_are_denied() {
         let guard = ReadOnlyGuard::new();
 
-        let path = "/api/method/frappe.client.get_list";
+        let path = "/api/method/frappe.desk.reportview.get_count";
 
         assert_denied(&guard, "PUT", path);
         assert_denied(&guard, "DELETE", path);
@@ -162,26 +172,42 @@ mod tests {
         assert_denied(&guard, "POST", "/api/method/upload_file");
     }
 
-    fn make_test_client() -> RjssClient {
-        let config = ClientConfig {
-            base_url: Url::parse("https://127.0.0.1:1").unwrap(),
+                        #[test]
+    fn test_unverified_read_only_candidates_remain_blocked() {
+        let guard = ReadOnlyGuard::new();
 
-            auth_mode: AuthMode::Token {
-                api_key: "test-key".to_string(),
-                api_secret: SecretString::new(Box::from("test-secret")),
-            },
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.query_report.run");
 
-            expected_sitename: None,
-            required_roles: vec![],
-            timeout_secs: 1,
-            max_retries: 0,
-            user_agent: "librjss-test".to_string(),
-            insecure_ssl: false,
-            readonly_guard: true,
-        };
-
-        RjssClient::new(config).unwrap()
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/juragan.ops.doctype.master_data_nasabah.master_data_nasabah.get_lazy_child_rows",
+        );
     }
+
+                #[test]
+    fn test_get_only_endpoints_are_not_post_whitelisted() {
+        let guard = ReadOnlyGuard::new();
+
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_list");
+        assert_denied(&guard, "POST", "/api/method/frappe.desk.form.load.getdoctype");
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.desktop.get_desktop_page",
+        );
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.doctype.notification_log.notification_log.get_notification_logs",
+        );
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.doctype.event.event.get_events",
+        );
+    }
+
 
     #[tokio::test]
     async fn test_mutation_requests_are_rejected_before_network_io() {
@@ -190,18 +216,15 @@ mod tests {
         let result = client
             .authenticated_post("/api/method/custom.application.write_data", "{}")
             .await;
-
         assert!(
             matches!(result, Err(JssError::Validation(_))),
             "authenticated_post must reject before sending"
         );
 
         let form = [("name", "test")];
-
         let result = client
             .post_form("/api/method/custom.application.write_data", &form)
             .await;
-
         assert!(
             matches!(result, Err(JssError::Validation(_))),
             "post_form must reject before sending"
@@ -210,7 +233,6 @@ mod tests {
         let result = client
             .authenticated_put("/api/resource/Customer/TEST", "{}")
             .await;
-
         assert!(
             matches!(result, Err(JssError::Validation(_))),
             "authenticated_put must reject before sending"
@@ -219,7 +241,6 @@ mod tests {
         let result = client
             .authenticated_delete("/api/resource/Customer/TEST")
             .await;
-
         assert!(
             matches!(result, Err(JssError::Validation(_))),
             "authenticated_delete must reject before sending"
@@ -228,10 +249,33 @@ mod tests {
         let result = client
             .upload_file("test.pdf", vec![1, 2, 3], "File", "TEST", "file_url")
             .await;
-
         assert!(
             matches!(result, Err(JssError::Validation(_))),
             "upload_file must reject before sending"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_report_run_rejected_before_network_io() {
+        let client = make_test_client();
+
+        let result = client.run_report("Test Report", serde_json::json!({})).await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "run_report must reject before sending while unverified"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_get_lazy_child_rows_rejected_before_network_io() {
+        let client = make_test_client();
+
+        let result = client.get_lazy_child_rows("TEST-001", "tab_1").await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "get_lazy_child_rows must reject before sending while unverified"
         );
     }
 }
