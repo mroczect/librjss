@@ -59,21 +59,55 @@ pub(crate) fn required_session_csrf_token(client: &RjssClient) -> Result<Option<
 }
 
 pub(crate) fn build_join_url(client: &RjssClient, path: &str) -> Result<reqwest::Url, JssError> {
-    let decoded = urlencoding::decode(path)
-        .map_err(|_| JssError::Validation("Invalid URL path encoding".into()))?;
+    let suffix_start = path
+        .char_indices()
+        .find(|(_, ch)| matches!(ch, '?' | '#'))
+        .map(|(index, _)| index)
+        .unwrap_or(path.len());
 
-    if decoded.contains("://") {
-        return Err(JssError::Validation("Absolute URL not allowed".into()));
+    let (raw_path, suffix) = path.split_at(suffix_start);
+
+    let mut decoded_path = raw_path.to_owned();
+    let mut fully_decoded = false;
+
+    for _ in 0..=8 {
+        let next = urlencoding::decode(&decoded_path)
+            .map_err(|_| JssError::Validation("Invalid URL path encoding".into()))?
+            .into_owned();
+
+        if next == decoded_path {
+            fully_decoded = true;
+            break;
+        }
+
+        decoded_path = next;
     }
 
-    if decoded.contains("..") {
+    if !fully_decoded {
+        return Err(JssError::Validation("Excessively encoded URL path".into()));
+    }
+
+    if decoded_path.contains("://")
+        || decoded_path.contains('\\')
+        || decoded_path.contains('?')
+        || decoded_path.contains('#')
+    {
+        return Err(JssError::Validation("Invalid URL path".into()));
+    }
+
+    if decoded_path
+        .split('/')
+        .any(|segment| matches!(segment, "." | ".."))
+    {
         return Err(JssError::Validation("Path traversal not allowed".into()));
     }
+
+    let normalized = format!("{decoded_path}{suffix}");
 
     let joined = client
         .config
         .base_url
-        .join(&decoded)
+        .join(&normalized)
         .map_err(|e| JssError::Parse(format!("URL join error: {e}")))?;
 
     client.config.validate_joined_url(&joined)?;
