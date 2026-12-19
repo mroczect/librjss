@@ -25,6 +25,39 @@ pub(crate) fn apply_auth_to_builder(
     req
 }
 
+pub(crate) fn apply_csrf_to_builder(
+    auth_mode: &AuthMode,
+    csrf_token: Option<&str>,
+    mut req: RequestBuilder,
+) -> RequestBuilder {
+    if matches!(auth_mode, AuthMode::Session { .. })
+        && let Some(token) = csrf_token.filter(|token| !token.is_empty())
+    {
+        req = req.header("X-Frappe-CSRF-Token", token);
+    }
+    req
+}
+
+pub(crate) fn required_session_csrf_token(client: &RjssClient) -> Result<Option<String>, JssError> {
+    match &client.config.auth_mode {
+        AuthMode::Token { .. } => Ok(None),
+
+        AuthMode::Session { .. } => {
+            let session = client.session.as_ref().ok_or(JssError::NotAuthenticated)?;
+
+            let token = session.csrf_token.expose_secret();
+
+            if token.is_empty() {
+                return Err(JssError::Csrf(
+                    "A valid CSRF token is required for session-authenticated uploads".into(),
+                ));
+            }
+
+            Ok(Some(token.to_owned()))
+        }
+    }
+}
+
 pub(crate) fn build_join_url(client: &RjssClient, path: &str) -> Result<reqwest::Url, JssError> {
     let decoded = urlencoding::decode(path)
         .map_err(|_| JssError::Validation("Invalid URL path encoding".into()))?;

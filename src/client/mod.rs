@@ -453,7 +453,6 @@ impl RjssClient {
         )
         .await
     }
-
     pub async fn download_pdf_kartu_piutang(
         &self,
         doctype: &str,
@@ -482,14 +481,6 @@ impl RjssClient {
         self.guard_check(&reqwest::Method::GET, &url)?;
 
         let mut req = self.http.get(url);
-
-        if let Some(session) = &self.session {
-            use secrecy::ExposeSecret;
-            let csrf = session.csrf_token.expose_secret();
-            if !csrf.is_empty() {
-                req = req.header("X-Frappe-CSRF-Token", csrf);
-            }
-        }
 
         req = crate::client::auth::http_helpers::apply_auth_to_builder(&self.config.auth_mode, req);
 
