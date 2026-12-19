@@ -22,6 +22,10 @@ impl RjssClient {
             .join("/api/method/upload_file")
             .map_err(|e| JssError::Parse(format!("Invalid URL: {e}")))?;
 
+        self.config.validate_joined_url(&url)?;
+
+        self.guard_check(&reqwest::Method::POST, &url)?;
+
         let part = reqwest::multipart::Part::bytes(file_content).file_name(file_name.to_string());
 
         let form = reqwest::multipart::Form::new()
@@ -61,6 +65,7 @@ impl RjssClient {
             .map_err(|e| JssError::Parse(format!("Invalid file URL: {e}")))?;
 
         self.config.validate_joined_url(&url)?;
+        self.guard_check(&reqwest::Method::GET, &url)?;
 
         let response = self.http.get(url).send().await?;
         let status = response.status();

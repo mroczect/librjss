@@ -83,10 +83,11 @@ impl RjssClient {
         self.boot.as_ref()
     }
 
-    pub(crate) fn guard_check(&self, method: &str, path: &str) -> Result<(), JssError> {
-        if let Some(g) = &self.guard {
-            g.check(method, path)?;
+    pub(crate) fn guard_check(&self, method: &reqwest::Method, url: &Url) -> Result<(), JssError> {
+        if let Some(guard) = &self.guard {
+            guard.check(method, url)?;
         }
+
         Ok(())
     }
 
@@ -475,6 +476,10 @@ impl RjssClient {
             .base_url
             .join(&path)
             .map_err(|e| JssError::Parse(format!("Invalid PDF URL: {e}")))?;
+
+        self.config.validate_joined_url(&url)?;
+
+        self.guard_check(&reqwest::Method::GET, &url)?;
 
         let mut req = self.http.get(url);
 
