@@ -8,6 +8,8 @@ use tracing::trace;
 
 pub(crate) async fn fetch_app_page(client: &RjssClient) -> Result<String, JssError> {
     let app_url = RjssClient::app_page_url(&client.config.base_url)?;
+    client.guard_check(&reqwest::Method::GET, &app_url)?;
+
     let resp = client.http.get(app_url).send().await?;
     let status = resp.status();
     let body = resp.text().await?;

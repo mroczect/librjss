@@ -16,6 +16,7 @@ pub(crate) async fn login_with_credentials(
     password: SecretString,
 ) -> Result<(), JssError> {
     let login_url = RjssClient::login_url(&client.config.base_url)?;
+    client.guard_check(&reqwest::Method::POST, &login_url)?;
 
     let email_hash = format!("{:x}", Sha256::digest(email.expose_secret().as_bytes()));
     info!(trace_id = client.trace_id, email_hash = %email_hash, "Login attempt");

@@ -9,6 +9,7 @@ use tracing::debug;
 
 pub(crate) async fn authenticated_get(client: &RjssClient, path: &str) -> Result<String, JssError> {
     let url = build_join_url(client, path)?;
+    client.guard_check(&reqwest::Method::GET, &url)?;
     let http = client.http.clone();
     let auth_mode = client.config.auth_mode.clone();
     let backoff = backoff_config(client);

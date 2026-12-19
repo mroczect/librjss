@@ -9,6 +9,7 @@ pub(crate) async fn logout(client: &mut RjssClient) -> Result<(), JssError> {
     let session = client.session.as_ref().ok_or(JssError::NotAuthenticated)?;
     let csrf = session.csrf_token.expose_secret();
     let logout_url = RjssClient::logout_url(&client.config.base_url)?;
+    client.guard_check(&reqwest::Method::POST, &logout_url)?;
     let mut req = client.http.post(logout_url);
     if !csrf.is_empty() {
         req = req.header("X-Frappe-CSRF-Token", csrf);

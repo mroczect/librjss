@@ -14,8 +14,10 @@ pub(crate) async fn authenticated_put(
     path: &str,
     body_json: &str,
 ) -> Result<String, JssError> {
-    client.guard_check("PUT", path)?;
     let url = build_join_url(client, path)?;
+
+    client.guard_check(&reqwest::Method::PUT, &url)?;
+
     let http = client.http.clone();
     let auth_mode = client.config.auth_mode.clone();
     let backoff = backoff_config(client);

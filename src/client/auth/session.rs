@@ -22,6 +22,7 @@ pub(crate) async fn ensure_session(client: &mut RjssClient) -> Result<(), JssErr
             }
         } else {
             let url = RjssClient::get_logged_user_url(&client.config.base_url)?;
+            client.guard_check(&reqwest::Method::GET, &url)?;
             let resp = client.http.get(url).send().await?;
             if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
                 warn!(

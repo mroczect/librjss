@@ -1,60 +1,237 @@
 use crate::handler::error::JssError;
+use reqwest::{Method, Url};
 
-pub struct ReadOnlyGuard {
-    safe_post_paths: Vec<&'static str>,
-}
+const ALLOWED_READ_ONLY_ENDPOINTS: &[(&str, &str)] = &[
+    ("POST", "/api/method/login"),
+    ("POST", "/api/method/logout"),
+    ("POST", "/api/method/frappe.sessions.get_csrf_token"),
+    ("POST", "/api/method/frappe.client.get_count"),
+    ("POST", "/api/method/frappe.client.get_list"),
+    ("POST", "/api/method/frappe.client.get_value"),
+    ("POST", "/api/method/frappe.client.get"),
+    ("POST", "/api/method/frappe.client.validate_link"),
+    ("POST", "/api/method/frappe.desk.reportview.get_list"),
+    ("POST", "/api/method/frappe.desk.reportview.get_count"),
+    ("POST", "/api/method/frappe.desk.search.search_link"),
+    ("POST", "/api/method/frappe.utils.global_search.search"),
+    ("POST", "/api/method/frappe.desk.form.load.getdoc"),
+    ("POST", "/api/method/frappe.desk.form.load.getdoctype"),
+    ("POST", "/api/method/frappe.desk.listview.get_list_settings"),
+    ("POST", "/api/method/frappe.desk.desktop.get_desktop_page"),
+    ("POST", "/api/method/frappe.model.workflow.get_transitions"),
+];
+
+#[derive(Debug, Default)]
+pub struct ReadOnlyGuard;
 
 impl ReadOnlyGuard {
     pub fn new() -> Self {
-        Self {
-            safe_post_paths: vec![
-                "/api/method/login",
-                "/api/method/logout",
-                "/api/method/frappe.sessions.get_csrf_token",
-                "/api/method/frappe.auth.get_logged_user",
-                "/api/method/frappe.client.get_count",
-                "/api/method/frappe.client.get_list",
-                "/api/method/frappe.client.get_value",
-                "/api/method/frappe.client.get",
-                "/api/method/frappe.client.validate_link",
-                "/api/method/frappe.desk.reportview.get_list",
-                "/api/method/frappe.desk.reportview.get_count",
-                "/api/method/frappe.desk.search.search_link",
-                "/api/method/frappe.desk.form.load.getdoc",
-                "/api/method/frappe.desk.form.load.getdoctype",
-                "/api/method/frappe.desk.desktop.get_desktop_page",
-                "/api/method/frappe.utils.global_search.search",
-                "/api/method/frappe.model.workflow.get_transitions",
-                "/api/method/juragan.collection.utils.get_pic_belum_lapor_hari_ini",
-                "/api/method/juragan.collection.utils.get_dokumen_belum_dikonfirmasi",
-                "/api/method/juragan.collection.utils.get_dokumen_overdue_collection",
-                "/api/method/juragan.collection.utils.get_combined_collection_data",
-                "/api/method/juragan.ops.doctype.master_data_nasabah.master_data_nasabah.cek_rincian_hutang_nasabah",
-            ],
-        }
+        Self
     }
 
-    pub fn check(&self, method: &str, path: &str) -> Result<(), JssError> {
-        let m = method.to_ascii_uppercase();
-        if m == "GET" || m == "HEAD" || m == "OPTIONS" {
+    pub fn check(&self, method: &Method, url: &Url) -> Result<(), JssError> {
+        let method_name = method.as_str();
+        let path = url.path();
+
+        if matches!(method_name, "GET" | "HEAD" | "OPTIONS") {
             return Ok(());
         }
-        for safe in &self.safe_post_paths {
-            if path.starts_with(safe) {
-                return Ok(());
-            }
+
+        let allowed = ALLOWED_READ_ONLY_ENDPOINTS
+            .iter()
+            .any(|(allowed_method, allowed_path)| {
+                *allowed_method == method_name && *allowed_path == path
+            });
+
+        if allowed {
+            return Ok(());
         }
+
         Err(JssError::Validation(format!(
-            "🛡️  READ-ONLY GUARD menolak {} {}\n\
-             Alasan: path tidak ada di whitelist read-only.\n\
-             Kalau kamu memang mau mutasi, set `readonly_guard: false` di ClientConfig.",
-            m, path
+            "READ-ONLY GUARD blocked {method_name} {path}. \
+             This HTTP method and endpoint combination is not allowed. \
+             Disable readonly_guard in ClientConfig if mutation is required."
         )))
     }
 }
 
-impl Default for ReadOnlyGuard {
-    fn default() -> Self {
-        Self::new()
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::client::RjssClient;
+    use crate::handler::config::{AuthMode, ClientConfig};
+    use secrecy::SecretString;
+
+    fn make_url(path: &str) -> Url {
+        Url::parse(&format!("https://example.test{path}")).unwrap()
+    }
+
+    fn assert_denied(guard: &ReadOnlyGuard, method: &str, path: &str) {
+        let method = Method::from_bytes(method.as_bytes()).unwrap();
+        let url = make_url(path);
+
+        let result = guard.check(&method, &url);
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "Expected {method} {path} to be denied"
+        );
+    }
+
+    #[test]
+    fn test_safe_http_methods_are_allowed() {
+        let guard = ReadOnlyGuard::new();
+        let url = make_url("/api/method/example.mutate");
+
+        for method in [Method::GET, Method::HEAD, Method::OPTIONS] {
+            assert!(
+                guard.check(&method, &url).is_ok(),
+                "{method} should be allowed"
+            );
+        }
+    }
+
+    #[test]
+    fn test_every_whitelisted_endpoint_is_post_only() {
+        let guard = ReadOnlyGuard::new();
+
+        for &(method_name, path) in ALLOWED_READ_ONLY_ENDPOINTS {
+            let method = Method::from_bytes(method_name.as_bytes()).unwrap();
+            let url = make_url(path);
+
+            assert!(
+                guard.check(&method, &url).is_ok(),
+                "{method_name} {path} should be allowed"
+            );
+
+            assert_denied(&guard, "PUT", path);
+            assert_denied(&guard, "DELETE", path);
+            assert_denied(&guard, "PATCH", path);
+        }
+    }
+
+    #[test]
+    fn test_post_endpoint_requires_exact_path() {
+        let guard = ReadOnlyGuard::new();
+
+        let allowed = make_url("/api/method/frappe.client.get_list?limit_page_length=20");
+
+        assert!(guard.check(&Method::POST, &allowed).is_ok());
+
+        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list.evil");
+
+        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list/extra");
+
+        assert_denied(&guard, "POST", "/api/method/frappe.client.get_list/");
+    }
+
+    #[test]
+    fn test_unknown_post_endpoint_is_denied() {
+        let guard = ReadOnlyGuard::new();
+
+        assert_denied(&guard, "POST", "/api/method/custom.application.write_data");
+    }
+
+    #[test]
+    fn test_mutation_methods_are_denied() {
+        let guard = ReadOnlyGuard::new();
+
+        let path = "/api/method/frappe.client.get_list";
+
+        assert_denied(&guard, "PUT", path);
+        assert_denied(&guard, "DELETE", path);
+        assert_denied(&guard, "PATCH", path);
+    }
+
+    #[test]
+    fn test_mutation_endpoints_are_not_whitelisted() {
+        let guard = ReadOnlyGuard::new();
+
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.model.workflow.apply_workflow",
+        );
+
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.model.utils.user_settings.save",
+        );
+
+        assert_denied(&guard, "POST", "/api/method/upload_file");
+    }
+
+    fn make_test_client() -> RjssClient {
+        let config = ClientConfig {
+            base_url: Url::parse("https://127.0.0.1:1").unwrap(),
+
+            auth_mode: AuthMode::Token {
+                api_key: "test-key".to_string(),
+                api_secret: SecretString::new(Box::from("test-secret")),
+            },
+
+            expected_sitename: None,
+            required_roles: vec![],
+            timeout_secs: 1,
+            max_retries: 0,
+            user_agent: "librjss-test".to_string(),
+            insecure_ssl: false,
+            readonly_guard: true,
+        };
+
+        RjssClient::new(config).unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_mutation_requests_are_rejected_before_network_io() {
+        let client = make_test_client();
+
+        let result = client
+            .authenticated_post("/api/method/custom.application.write_data", "{}")
+            .await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "authenticated_post must reject before sending"
+        );
+
+        let form = [("name", "test")];
+
+        let result = client
+            .post_form("/api/method/custom.application.write_data", &form)
+            .await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "post_form must reject before sending"
+        );
+
+        let result = client
+            .authenticated_put("/api/resource/Customer/TEST", "{}")
+            .await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "authenticated_put must reject before sending"
+        );
+
+        let result = client
+            .authenticated_delete("/api/resource/Customer/TEST")
+            .await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "authenticated_delete must reject before sending"
+        );
+
+        let result = client
+            .upload_file("test.pdf", vec![1, 2, 3], "File", "TEST", "file_url")
+            .await;
+
+        assert!(
+            matches!(result, Err(JssError::Validation(_))),
+            "upload_file must reject before sending"
+        );
     }
 }
