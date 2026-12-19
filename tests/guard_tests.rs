@@ -151,20 +151,10 @@ fn safe_http_methods_are_allowed() {
 const ALLOWED_POST_ENDPOINTS: &[&str] = &[
     "/api/method/login",
     "/api/method/logout",
-    "/api/method/frappe.sessions.get_csrf_token",
-    "/api/method/frappe.client.get_count",
-    "/api/method/frappe.client.get_list",
-    "/api/method/frappe.client.get_value",
-    "/api/method/frappe.client.get",
-    "/api/method/frappe.client.validate_link",
-    "/api/method/frappe.desk.reportview.get_list",
     "/api/method/frappe.desk.reportview.get_count",
     "/api/method/frappe.desk.search.search_link",
     "/api/method/frappe.utils.global_search.search",
-    "/api/method/frappe.desk.form.load.getdoc",
-    "/api/method/frappe.desk.form.load.getdoctype",
     "/api/method/frappe.desk.listview.get_list_settings",
-    "/api/method/frappe.desk.desktop.get_desktop_page",
     "/api/method/frappe.model.workflow.get_transitions",
 ];
 
@@ -218,7 +208,8 @@ async fn every_allowlisted_post_endpoint_reaches_http_server() {
 fn allowlisted_endpoint_only_allows_post() {
     let guard = ReadOnlyGuard::new();
 
-    let url = Url::parse("https://jss.example/api/method/frappe.client.get_list").unwrap();
+    let url =
+        Url::parse("https://jss.example/api/method/frappe.desk.reportview.get_count").unwrap();
 
     assert!(guard.check(&Method::POST, &url).is_ok());
 
@@ -268,15 +259,15 @@ fn endpoint_matching_rejects_path_prefix_bypass() {
     let guard = ReadOnlyGuard::new();
 
     let paths = [
-        "/api/method/frappe.client.get_list.evil",
-        "/api/method/frappe.client.get_list/extra",
-        "/api/method/frappe.client.get_list/",
-        "/api/method/frappe.client.get_lis",
-        "/api/method/frappe.client.get_list_extra",
-        "/api/method/frappe.client.get_list;evil",
-        "/api//method/frappe.client.get_list",
-        "/API/method/frappe.client.get_list",
-        "/api/method/frappe.client.get_list%2Fevil",
+        "/api/method/frappe.desk.reportview.get_count.evil",
+        "/api/method/frappe.desk.reportview.get_count/extra",
+        "/api/method/frappe.desk.reportview.get_count/",
+        "/api/method/frappe.desk.reportview.get_coun",
+        "/api/method/frappe.desk.reportview.get_count_extra",
+        "/api/method/frappe.desk.reportview.get_count;evil",
+        "/api//method/frappe.desk.reportview.get_count",
+        "/API/method/frappe.desk.reportview.get_count",
+        "/api/method/frappe.desk.reportview.get_count%2Fevil",
     ];
 
     for path in paths {
@@ -297,7 +288,7 @@ fn query_parameters_do_not_change_endpoint_identity() {
     let guard = ReadOnlyGuard::new();
 
     let url = Url::parse(
-        "https://jss.example/api/method/frappe.client.get_list?limit_page_length=20&start=0",
+        "https://jss.example/api/method/frappe.desk.reportview.get_count?limit_page_length=20&start=0",
     )
     .unwrap();
 
@@ -312,9 +303,9 @@ fn encoded_endpoint_aliases_are_denied() {
     let guard = ReadOnlyGuard::new();
 
     let paths = [
-        "/api/method/frappe.client.%67et_list",
-        "/api/method/frappe.client.get%5flist",
-        "/api/method/frappe.client.get_list%2Fextra",
+        "/api/method/frappe.desk.reportview.%67et_count",
+        "/api/method/frappe.desk.reportview.get%5fcount",
+        "/api/method/frappe.desk.reportview.get_count%2Fextra",
     ];
 
     for path in paths {
@@ -395,7 +386,7 @@ async fn post_form_does_not_inherit_permission_from_similar_endpoint() {
     let form = [("doctype", "Customer")];
 
     let result = client
-        .post_form("/api/method/frappe.client.get_list.evil", &form)
+        .post_form("/api/method/frappe.desk.reportview.get_count.evil", &form)
         .await;
 
     assert_validation(result, "post_form path matching");
@@ -572,7 +563,7 @@ async fn allowlisted_post_with_query_string_reaches_server() {
 
     let result = client
         .authenticated_post(
-            "/api/method/frappe.client.get_list?limit_page_length=20&start=0",
+            "/api/method/frappe.desk.reportview.get_count?limit_page_length=20&start=0",
             "{}",
         )
         .await;
@@ -590,7 +581,7 @@ async fn allowlisted_post_with_query_string_reaches_server() {
     assert!(
         records[0]
             .uri
-            .starts_with("/api/method/frappe.client.get_list?"),
+            .starts_with("/api/method/frappe.desk.reportview.get_count?"),
         "Unexpected URI: {}",
         records[0].uri
     );

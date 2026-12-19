@@ -4,7 +4,6 @@ use reqwest::{Method, Url};
 const ALLOWED_READ_ONLY_ENDPOINTS: &[(&str, &str)] = &[
     ("POST", "/api/method/login"),
     ("POST", "/api/method/logout"),
-
     ("POST", "/api/method/frappe.desk.reportview.get_count"),
     ("POST", "/api/method/frappe.desk.search.search_link"),
     ("POST", "/api/method/frappe.utils.global_search.search"),
@@ -90,7 +89,6 @@ mod tests {
         RjssClient::new(config).unwrap()
     }
 
-
     #[test]
     fn test_safe_http_methods_are_allowed() {
         let guard = ReadOnlyGuard::new();
@@ -130,9 +128,21 @@ mod tests {
         let allowed = make_url("/api/method/frappe.desk.reportview.get_count?limit_page_length=20");
         assert!(guard.check(&Method::POST, &allowed).is_ok());
 
-        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count.evil");
-        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count/extra");
-        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_count/");
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.reportview.get_count.evil",
+        );
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.reportview.get_count/extra",
+        );
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.reportview.get_count/",
+        );
     }
 
     #[test]
@@ -172,7 +182,7 @@ mod tests {
         assert_denied(&guard, "POST", "/api/method/upload_file");
     }
 
-                        #[test]
+    #[test]
     fn test_unverified_read_only_candidates_remain_blocked() {
         let guard = ReadOnlyGuard::new();
 
@@ -185,12 +195,20 @@ mod tests {
         );
     }
 
-                #[test]
+    #[test]
     fn test_get_only_endpoints_are_not_post_whitelisted() {
         let guard = ReadOnlyGuard::new();
 
-        assert_denied(&guard, "POST", "/api/method/frappe.desk.reportview.get_list");
-        assert_denied(&guard, "POST", "/api/method/frappe.desk.form.load.getdoctype");
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.reportview.get_list",
+        );
+        assert_denied(
+            &guard,
+            "POST",
+            "/api/method/frappe.desk.form.load.getdoctype",
+        );
         assert_denied(
             &guard,
             "POST",
@@ -207,7 +225,6 @@ mod tests {
             "/api/method/frappe.desk.doctype.event.event.get_events",
         );
     }
-
 
     #[tokio::test]
     async fn test_mutation_requests_are_rejected_before_network_io() {
@@ -259,7 +276,9 @@ mod tests {
     async fn test_report_run_rejected_before_network_io() {
         let client = make_test_client();
 
-        let result = client.run_report("Test Report", serde_json::json!({})).await;
+        let result = client
+            .run_report("Test Report", serde_json::json!({}))
+            .await;
 
         assert!(
             matches!(result, Err(JssError::Validation(_))),
