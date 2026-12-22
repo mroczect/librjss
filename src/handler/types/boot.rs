@@ -1,14 +1,16 @@
+use crate::handler::types::secret::RedactedString;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::fmt;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct FrappeBoot {
     #[serde(default)]
     pub user: BootUser,
     #[serde(default)]
     pub sitename: String,
     #[serde(default)]
-    pub csrf_token: String,
+    pub csrf_token: RedactedString,
     #[serde(default)]
     pub sysdefaults: SysDefaults,
     #[serde(default)]
@@ -81,7 +83,21 @@ pub struct FrappeBoot {
     pub desk_theme: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+impl fmt::Debug for FrappeBoot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FrappeBoot")
+            .field("user", &self.user)
+            .field("sitename", &self.sitename)
+            .field("csrf_token", &self.csrf_token)
+            .field("user_info_count", &self.user_info.len())
+            .field("app_data_count", &self.app_data.len())
+            .field("developer_mode", &self.developer_mode)
+            .field("read_only", &self.read_only)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Deserialize, Default)]
 pub struct BootUser {
     #[serde(default)]
     pub name: String,
@@ -117,6 +133,30 @@ pub struct BootUser {
     pub all_reports: HashMap<String, ReportMeta>,
 }
 
+impl fmt::Debug for BootUser {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BootUser")
+            .field("name", &"[REDACTED]")
+            .field("email", &"[REDACTED]")
+            .field("full_name", &"[REDACTED]")
+            .field("user_type", &self.user_type)
+            .field("roles", &self.roles)
+            .field("permissions_count", &self.permissions.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for BootUserInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BootUserInfo")
+            .field("fullname", &"[REDACTED]")
+            .field("name", &"[REDACTED]")
+            .field("email", &"[REDACTED]")
+            .field("image", &self.image.as_ref().map(|_| "[REDACTED]"))
+            .field("time_zone", &self.time_zone)
+            .finish()
+    }
+}
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct SysDefaults {
     #[serde(default)]
@@ -155,7 +195,7 @@ pub struct AppData {
     pub workspaces: Vec<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 pub struct BootUserInfo {
     #[serde(default)]
     pub fullname: String,
@@ -253,4 +293,46 @@ pub struct PageInfo {
 pub struct FrequentLink {
     pub route: String,
     pub count: i32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_csrf_token_not_in_debug() {
+        let json = r#"{"csrf_token":"secret-csrf-token-xyz","sitename":"test"}"#;
+        let boot: FrappeBoot = serde_json::from_str(json).unwrap();
+        let debug = format!("{:?}", boot);
+        assert!(!debug.contains("secret-csrf-token-xyz"));
+        assert!(debug.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn test_user_pii_not_in_debug() {
+        let json = r#"{
+            "user": {
+                "name": "john.doe@example.com",
+                "email": "john.doe@example.com",
+                "full_name": "John Doe",
+                "roles": ["System Manager"]
+            }
+        }"#;
+        let boot: FrappeBoot = serde_json::from_str(json).unwrap();
+        let debug = format!("{:?}", boot);
+        assert!(!debug.contains("john.doe@example.com"));
+        assert!(!debug.contains("John Doe"));
+    }
+
+    #[test]
+    fn test_user_info_keys_not_in_debug() {
+        let json = r#"{
+            "user_info": {
+                "admin@example.com": {"email": "admin@example.com", "fullname": "Admin"}
+            }
+        }"#;
+        let boot: FrappeBoot = serde_json::from_str(json).unwrap();
+        let debug = format!("{:?}", boot);
+        assert!(!debug.contains("admin@example.com"));
+    }
 }
