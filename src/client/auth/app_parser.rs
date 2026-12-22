@@ -1,5 +1,5 @@
-use crate::api::auth::AuthEndpoints;
 use crate::client::RjssClient;
+use crate::client::transport::TransportRequest;
 use crate::handler::error::JssError;
 use crate::handler::types::boot::FrappeBoot;
 use scraper::{Html, Selector};
@@ -7,17 +7,16 @@ use secrecy::SecretString;
 use tracing::trace;
 
 pub(crate) async fn fetch_app_page(client: &RjssClient) -> Result<String, JssError> {
-    let app_url = RjssClient::app_page_url(&client.config.base_url)?;
-    client.guard_check(&reqwest::Method::GET, &app_url)?;
-
-    let resp = client.http.get(app_url).send().await?;
-    let status = resp.status();
-    let body = resp.text().await?;
-    trace!(trace_id = client.trace_id, %status, "Fetched /app page ({} bytes)", body.len());
-    if !status.is_success() {
-        return Err(JssError::Auth("Failed to load /app".into()));
-    }
-    Ok(body)
+    let response = client
+        .transport()
+        .execute(TransportRequest::get("/app"), client.session.as_ref())
+        .await?;
+    trace!(
+        trace_id = client.trace_id,
+        "Fetched /app page ({} bytes)",
+        response.body_bytes().len()
+    );
+    Ok(response.body_string())
 }
 
 pub(crate) fn extract_app_data(html: &str) -> Result<(SecretString, FrappeBoot), JssError> {
