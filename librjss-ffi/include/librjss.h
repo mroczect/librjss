@@ -50,6 +50,8 @@
 
 #define JSS_FLAG_NO_READONLY_GUARD (1 << 1)
 
+#define JSS_KNOWN_FLAGS (JSS_FLAG_INSECURE_SSL | JSS_FLAG_NO_READONLY_GUARD)
+
 typedef struct JssClient JssClient;
 
 typedef struct JssClientConfig {
@@ -69,72 +71,64 @@ typedef struct JssClientConfig {
 extern "C" {
 #endif // __cplusplus
 
-const char *jss_last_error(void);
+int32_t jss_client_trace_id(struct JssClient *client, char **out);
 
-const char *jss_version(void);
+int32_t jss_client_is_authenticated(struct JssClient *client);
 
-struct JssClient *jss_client_new(const struct JssClientConfig *cfg);
+int32_t jss_client_authenticate(struct JssClient *client);
 
-void jss_client_free(struct JssClient *c);
+int32_t jss_client_logout(struct JssClient *client);
 
-int32_t jss_client_trace_id(struct JssClient *c, char **out);
+int32_t jss_client_ensure_session(struct JssClient *client);
 
-int32_t jss_client_is_authenticated(struct JssClient *c);
+int32_t jss_client_get(struct JssClient *client, const char *path, char **out_body);
 
-int32_t jss_client_authenticate(struct JssClient *c);
+int32_t jss_client_delete(struct JssClient *client, const char *path, char **out_body);
 
-int32_t jss_client_logout(struct JssClient *c);
-
-int32_t jss_client_ensure_session(struct JssClient *c);
-
-int32_t jss_client_get(struct JssClient *c, const char *path, char **out_body);
-
-int32_t jss_client_delete(struct JssClient *c, const char *path, char **out_body);
-
-int32_t jss_client_post(struct JssClient *c,
+int32_t jss_client_post(struct JssClient *client,
                         const char *path,
                         const char *body_json,
                         char **out_body);
 
-int32_t jss_client_put(struct JssClient *c,
+int32_t jss_client_put(struct JssClient *client,
                        const char *path,
                        const char *body_json,
                        char **out_body);
 
-int32_t jss_client_post_form(struct JssClient *c,
+int32_t jss_client_post_form(struct JssClient *client,
                              const char *path,
                              const char *const *keys,
                              const char *const *values,
                              uintptr_t n_pairs,
                              char **out_body);
 
-int32_t jss_client_call_method(struct JssClient *c,
+int32_t jss_client_call_method(struct JssClient *client,
                                const char *method,
                                const char *args_json,
                                char **out_body);
 
-int32_t jss_client_get_doc(struct JssClient *c,
+int32_t jss_client_get_doc(struct JssClient *client,
                            const char *doctype,
                            const char *name,
                            char **out_body);
 
-int32_t jss_client_create_doc(struct JssClient *c,
+int32_t jss_client_create_doc(struct JssClient *client,
                               const char *doctype,
                               const char *data_json,
                               char **out_body);
 
-int32_t jss_client_update_doc(struct JssClient *c,
+int32_t jss_client_update_doc(struct JssClient *client,
                               const char *doctype,
                               const char *name,
                               const char *data_json,
                               char **out_body);
 
-int32_t jss_client_delete_doc(struct JssClient *c,
+int32_t jss_client_delete_doc(struct JssClient *client,
                               const char *doctype,
                               const char *name,
                               char **out_body);
 
-int32_t jss_client_upload_file(struct JssClient *c,
+int32_t jss_client_upload_file(struct JssClient *client,
                                const char *file_name,
                                const uint8_t *content,
                                uintptr_t content_len,
@@ -143,12 +137,12 @@ int32_t jss_client_upload_file(struct JssClient *c,
                                const char *fieldname,
                                char **out_body);
 
-int32_t jss_client_download_file(struct JssClient *c,
+int32_t jss_client_download_file(struct JssClient *client,
                                  const char *file_url,
                                  uint8_t **out_data,
                                  uintptr_t *out_len);
 
-int32_t jss_client_download_pdf_kartu_piutang(struct JssClient *c,
+int32_t jss_client_download_pdf_kartu_piutang(struct JssClient *client,
                                               const char *doctype,
                                               const char *name,
                                               const char *format,
@@ -156,47 +150,55 @@ int32_t jss_client_download_pdf_kartu_piutang(struct JssClient *c,
                                               uint8_t **out_data,
                                               uintptr_t *out_len);
 
-int32_t jss_client_run_report(struct JssClient *c,
+int32_t jss_client_run_report(struct JssClient *client,
                               const char *report_name,
                               const char *filters_json,
                               char **out_body);
 
-int32_t jss_client_global_search(struct JssClient *c,
+int32_t jss_client_global_search(struct JssClient *client,
                                  const char *query,
                                  uint32_t limit,
                                  const char *doctype,
                                  char **out_body);
 
-int32_t jss_client_boot_sitename(struct JssClient *c, char **out);
+int32_t jss_client_boot_sitename(struct JssClient *client, char **out);
 
-int32_t jss_client_boot_user_name(struct JssClient *c, char **out);
+int32_t jss_client_boot_user_name(struct JssClient *client, char **out);
 
-int32_t jss_client_boot_user_full_name(struct JssClient *c, char **out);
+int32_t jss_client_boot_user_full_name(struct JssClient *client, char **out);
 
-int32_t jss_client_boot_user_roles(struct JssClient *c, char **out_json);
+int32_t jss_client_boot_user_roles(struct JssClient *client, char **out_json);
 
-int32_t jss_client_accessible_doctypes(struct JssClient *c, char **out_json);
+int32_t jss_client_accessible_doctypes(struct JssClient *client, char **out_json);
 
-int32_t jss_client_is_developer_mode(struct JssClient *c);
+int32_t jss_client_is_developer_mode(struct JssClient *client);
 
-int32_t jss_client_is_read_only(struct JssClient *c);
+int32_t jss_client_is_read_only(struct JssClient *client);
 
-int32_t jss_client_can_read(struct JssClient *c, const char *doctype);
+int32_t jss_client_can_read(struct JssClient *client, const char *doctype);
 
-int32_t jss_client_can_write(struct JssClient *c, const char *doctype);
+int32_t jss_client_can_write(struct JssClient *client, const char *doctype);
 
-int32_t jss_client_can_create(struct JssClient *c, const char *doctype);
+int32_t jss_client_can_create(struct JssClient *client, const char *doctype);
 
-int32_t jss_client_can_submit(struct JssClient *c, const char *doctype);
+int32_t jss_client_can_submit(struct JssClient *client, const char *doctype);
 
-int32_t jss_client_can_delete(struct JssClient *c, const char *doctype);
+int32_t jss_client_can_delete(struct JssClient *client, const char *doctype);
 
-void jss_string_free(char *s);
+void jss_string_free(char *value);
 
-void jss_bytes_free(uint8_t *p, uintptr_t len);
+void jss_bytes_free(uint8_t *data, uintptr_t len);
+
+struct JssClient *jss_client_new(const struct JssClientConfig *cfg);
+
+void jss_client_free(struct JssClient *client);
+
+const char *jss_last_error(void);
+
+const char *jss_version(void);
 
 #ifdef __cplusplus
-}  // extern "C"
+}  
 #endif  // __cplusplus
 
 #endif  /* LIBRJSS_FFI_H */
