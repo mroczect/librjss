@@ -12,7 +12,10 @@ pub(crate) async fn logout(client: &mut RjssClient) -> Result<(), JssError> {
     client.guard_check(&reqwest::Method::POST, &logout_url)?;
     let mut req = client.http.post(logout_url);
     if !csrf.is_empty() {
-        req = req.header("X-Frappe-CSRF-Token", csrf);
+        if let Ok(mut hv) = reqwest::header::HeaderValue::from_str(csrf) {
+            hv.set_sensitive(true);
+            req = req.header("X-Frappe-CSRF-Token", hv);
+        }
     }
     let resp = req.send().await?;
     let status = resp.status();

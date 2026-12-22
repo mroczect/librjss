@@ -29,7 +29,7 @@ impl ClientBuilder {
 
     pub fn with_token_auth(mut self, api_key: &str, api_secret: &str) -> Self {
         self.auth_mode = Some(AuthMode::Token {
-            api_key: api_key.to_string(),
+            api_key: SecretString::new(api_key.to_owned().into_boxed_str()),
             api_secret: SecretString::new(api_secret.to_owned().into_boxed_str()),
         });
         self

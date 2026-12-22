@@ -7,5 +7,6 @@ pub use handler::config::{AuthMode, ClientConfig};
 pub use handler::error::JssError;
 pub use handler::types::{
     AppData, BootUser, BootUserInfo, FrappeBoot, FrequentLink, NavbarItem, NavbarSettings,
-    PageInfo, ReportMeta, SessionInfo, SidebarPage, SidebarPages, SysDefaults, UserInfo,
+    PageInfo, RedactedString, ReportMeta, SessionInfo, SidebarPage, SidebarPages, SysDefaults,
+    UserInfo,
 };

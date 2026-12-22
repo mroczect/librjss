@@ -70,7 +70,7 @@ fn test_frappe_boot_default() {
     let data = json!({});
     let boot: FrappeBoot = serde_json::from_value(data).unwrap();
     assert_eq!(boot.sitename, "");
-    assert_eq!(boot.csrf_token, "");
+    assert!(boot.csrf_token.is_empty());
     assert!(boot.user.name.is_empty());
 }
 
@@ -101,7 +101,7 @@ fn test_frappe_boot_with_permissions() {
     });
     let boot: FrappeBoot = serde_json::from_value(data).unwrap();
     assert_eq!(boot.sitename, "testsite");
-    assert_eq!(boot.csrf_token, "test_csrf");
+    assert_eq!(boot.csrf_token.expose(), "test_csrf");
     assert_eq!(boot.user.can_read.len(), 2);
     assert_eq!(boot.all_reports.len(), 1);
     assert_eq!(boot.dashboards.len(), 1);
@@ -168,4 +168,55 @@ fn test_frappe_boot_with_new_fields() {
     assert_eq!(boot.developer_mode, 1);
     assert!(!boot.read_only);
     assert_eq!(boot.desk_theme.unwrap(), "Light");
+}
+
+#[test]
+fn test_csrf_token_redacted_in_debug() {
+    let data = json!({
+        "sitename": "test",
+        "csrf_token": "super-secret-token-xyz",
+    });
+    let boot: FrappeBoot = serde_json::from_value(data).unwrap();
+
+    let debug = format!("{:?}", boot);
+    assert!(
+        !debug.contains("super-secret-token-xyz"),
+        "CSRF leaked: {debug}"
+    );
+    assert!(debug.contains("[REDACTED]"));
+}
+
+#[test]
+fn test_user_pii_redacted_in_debug() {
+    let data = json!({
+        "user": {
+            "name": "johndoe@example.com",
+            "email": "johndoe@example.com",
+            "full_name": "John Doe",
+            "roles": ["Admin"]
+        }
+    });
+    let boot: FrappeBoot = serde_json::from_value(data).unwrap();
+
+    let debug = format!("{:?}", boot);
+    assert!(!debug.contains("johndoe@example.com"));
+    assert!(!debug.contains("John Doe"));
+}
+
+#[test]
+fn test_user_info_map_keys_redacted_in_debug() {
+    let data = json!({
+        "user_info": {
+            "admin@example.com": {
+                "email": "admin@example.com",
+                "fullname": "Admin",
+                "name": "admin@example.com"
+            }
+        }
+    });
+    let boot: FrappeBoot = serde_json::from_value(data).unwrap();
+
+    let debug = format!("{:?}", boot);
+    assert!(!debug.contains("admin@example.com"));
+    assert!(debug.contains("user_info_count"));
 }

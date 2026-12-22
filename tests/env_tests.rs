@@ -54,7 +54,7 @@ fn test_token_mode_no_validation() {
     let cfg = ClientConfig {
         base_url: Url::parse("http://example.com").unwrap(),
         auth_mode: AuthMode::Token {
-            api_key: "key".into(),
+            api_key: "key".to_string().into(),
             api_secret: SecretString::new(Box::from("secret".to_string())),
         },
         expected_sitename: None,
