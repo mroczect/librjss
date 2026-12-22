@@ -98,7 +98,7 @@ fn make_client(server: &TestServer, readonly_guard: bool) -> RjssClient {
         base_url: server.base_url.clone(),
 
         auth_mode: AuthMode::Token {
-            api_key: "test-api-key".to_string(),
+            api_key: "test-api-key".to_string().into(),
             api_secret: SecretString::new(Box::from("test-api-secret")),
         },
 
