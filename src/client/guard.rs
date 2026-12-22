@@ -73,7 +73,7 @@ mod tests {
             base_url: Url::parse("https://127.0.0.1:1").unwrap(),
 
             auth_mode: AuthMode::Token {
-                api_key: "test-key".to_string(),
+                api_key: SecretString::new(Box::from("test-key")),
                 api_secret: SecretString::new(Box::from("test-secret")),
             },
 
