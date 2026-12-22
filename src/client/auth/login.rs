@@ -4,8 +4,7 @@ use crate::handler::error::JssError;
 use crate::handler::types::login::{LoginApiMessage, LoginApiResponse};
 use crate::handler::types::session::SessionInfo;
 use secrecy::{ExposeSecret, SecretString};
-use sha2::{Digest, Sha256};
-use tracing::{debug, info, instrument, trace, warn};
+use tracing::{debug, info, instrument, warn};
 
 use super::app_parser::{extract_app_data, fetch_app_page};
 
@@ -18,8 +17,7 @@ pub(crate) async fn login_with_credentials(
     let login_url = RjssClient::login_url(&client.config.base_url)?;
     client.guard_check(&reqwest::Method::POST, &login_url)?;
 
-    let email_hash = format!("{:x}", Sha256::digest(email.expose_secret().as_bytes()));
-    info!(trace_id = client.trace_id, email_hash = %email_hash, "Login attempt");
+    info!(trace_id = client.trace_id, "Login attempt");
 
     let params = [
         ("usr", email.expose_secret()),
@@ -46,21 +44,12 @@ pub(crate) async fn login_with_credentials(
     }
 
     let body_text = resp.text().await?;
-    trace!(trace_id = client.trace_id, %body_text, "Raw login response body");
-    debug!(
-        trace_id = client.trace_id,
-        body_hash = format!("{:x}", Sha256::digest(body_text.as_bytes())),
-        "Login response received"
-    );
+    debug!(trace_id = client.trace_id, "Login response received");
 
     let v: serde_json::Value = serde_json::from_str(&body_text)
         .map_err(|e| JssError::Parse(format!("Login response not valid JSON: {e}")))?;
 
     let login_resp = if v["message"].as_str() == Some("Logged In") {
-        debug!(
-            trace_id = client.trace_id,
-            "Login response has string message 'Logged In'"
-        );
         LoginApiResponse {
             message: LoginApiMessage {
                 sid: String::new(),
@@ -88,13 +77,13 @@ pub(crate) async fn login_with_credentials(
 
     if let Some(expected) = &client.config.expected_sitename {
         if expected != &sitename {
-            warn!(trace_id = client.trace_id, expected = %expected, actual = %sitename, "Sitename mismatch");
+            warn!(trace_id = client.trace_id, "Sitename mismatch");
             return Err(JssError::SitenameMismatch {
                 expected: expected.clone(),
                 actual: sitename,
             });
         }
-        debug!(trace_id = client.trace_id, sitename = %sitename, "Sitename verified");
+        debug!(trace_id = client.trace_id, "Sitename verified");
     }
 
     if !client.config.required_roles.is_empty() {
@@ -104,7 +93,7 @@ pub(crate) async fn login_with_credentials(
             .iter()
             .any(|r| roles.contains(r));
         if !has_role {
-            warn!(trace_id = client.trace_id, ?roles, required = ?client.config.required_roles, "Missing required roles");
+            warn!(trace_id = client.trace_id, "Missing required roles");
             return Err(JssError::Permission(format!(
                 "Missing one of required roles: {:?}",
                 client.config.required_roles
@@ -120,6 +109,6 @@ pub(crate) async fn login_with_credentials(
         roles,
     });
 
-    info!(trace_id = client.trace_id, email_hash = %email_hash, "Login successful");
+    info!(trace_id = client.trace_id, "Login successful");
     Ok(())
 }
