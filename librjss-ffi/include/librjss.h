@@ -198,7 +198,7 @@ const char *jss_last_error(void);
 const char *jss_version(void);
 
 #ifdef __cplusplus
-}  
+}  // extern "C"
 #endif  // __cplusplus
 
 #endif  /* LIBRJSS_FFI_H */
