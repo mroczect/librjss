@@ -5,6 +5,7 @@ use backoff::ExponentialBackoff;
 use reqwest::RequestBuilder;
 use reqwest::Response;
 use reqwest::StatusCode;
+use reqwest::header::HeaderValue;
 use secrecy::ExposeSecret;
 use std::time::Duration;
 
@@ -17,10 +18,15 @@ pub(crate) fn apply_auth_to_builder(
         api_secret,
     } = auth_mode
     {
-        req = req.header(
-            "Authorization",
-            format!("token {}:{}", api_key, api_secret.expose_secret()),
+        let value = format!(
+            "token {}:{}",
+            api_key.expose_secret(),
+            api_secret.expose_secret()
         );
+        if let Ok(mut hv) = HeaderValue::from_str(&value) {
+            hv.set_sensitive(true);
+            req = req.header("Authorization", hv);
+        }
     }
     req
 }
@@ -33,7 +39,10 @@ pub(crate) fn apply_csrf_to_builder(
     if matches!(auth_mode, AuthMode::Session { .. })
         && let Some(token) = csrf_token.filter(|token| !token.is_empty())
     {
-        req = req.header("X-Frappe-CSRF-Token", token);
+        if let Ok(mut hv) = HeaderValue::from_str(token) {
+            hv.set_sensitive(true);
+            req = req.header("X-Frappe-CSRF-Token", hv);
+        }
     }
     req
 }
