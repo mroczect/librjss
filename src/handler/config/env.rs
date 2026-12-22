@@ -18,7 +18,7 @@ impl ClientConfig {
                 JssError::Config("JSS_TOKEN_KEY di-set tapi JSS_TOKEN_SECRET tidak ada".into())
             })?;
             AuthMode::Token {
-                api_key,
+                api_key: SecretString::new(api_key.into_boxed_str()),
                 api_secret: SecretString::new(api_secret.into_boxed_str()),
             }
         } else {
