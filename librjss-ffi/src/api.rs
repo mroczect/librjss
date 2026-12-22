@@ -12,16 +12,24 @@ use crate::handler::{
     set_last_error,
 };
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out` must be a valid non-null pointer to `*mut c_char`. On success, `*out` receives a
+///   heap-allocated C string that must be freed with [`jss_string_free`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_trace_id(client: *mut JssClient, out: *mut *mut c_char) -> i32 {
     unsafe {
         run_string_op(out, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             Ok(client.inner.trace_id().to_owned())
         })
     }
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_is_authenticated(client: *mut JssClient) -> i32 {
     run_bool_op(|| {
@@ -30,6 +38,9 @@ pub unsafe extern "C" fn jss_client_is_authenticated(client: *mut JssClient) -> 
     })
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_authenticate(client: *mut JssClient) -> i32 {
     run_unit_op(|| {
@@ -38,6 +49,9 @@ pub unsafe extern "C" fn jss_client_authenticate(client: *mut JssClient) -> i32 
     })
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_logout(client: *mut JssClient) -> i32 {
     run_unit_op(|| {
@@ -46,6 +60,9 @@ pub unsafe extern "C" fn jss_client_logout(client: *mut JssClient) -> i32 {
     })
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_ensure_session(client: *mut JssClient) -> i32 {
     run_unit_op(|| {
@@ -54,6 +71,11 @@ pub unsafe extern "C" fn jss_client_ensure_session(client: *mut JssClient) -> i3
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `path` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_get(
     client: *mut JssClient,
@@ -62,13 +84,18 @@ pub unsafe extern "C" fn jss_client_get(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let path = unsafe { cstr(path, "path")? };
+            let client = client_ref(client)?;
+            let path = cstr(path, "path")?;
             block_on(client.inner.authenticated_get(path)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `path` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_delete(
     client: *mut JssClient,
@@ -77,13 +104,18 @@ pub unsafe extern "C" fn jss_client_delete(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let path = unsafe { cstr(path, "path")? };
+            let client = client_ref(client)?;
+            let path = cstr(path, "path")?;
             block_on(client.inner.authenticated_delete(path)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `path` and `body_json` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_post(
     client: *mut JssClient,
@@ -93,14 +125,19 @@ pub unsafe extern "C" fn jss_client_post(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let path = unsafe { cstr(path, "path")? };
-            let body = unsafe { cstr(body_json, "body_json")? };
+            let client = client_ref(client)?;
+            let path = cstr(path, "path")?;
+            let body = cstr(body_json, "body_json")?;
             block_on(client.inner.authenticated_post(path, body)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `path` and `body_json` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_put(
     client: *mut JssClient,
@@ -110,14 +147,20 @@ pub unsafe extern "C" fn jss_client_put(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let path = unsafe { cstr(path, "path")? };
-            let body = unsafe { cstr(body_json, "body_json")? };
+            let client = client_ref(client)?;
+            let path = cstr(path, "path")?;
+            let body = cstr(body_json, "body_json")?;
             block_on(client.inner.authenticated_put(path, body)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `path` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `keys` and `values` must be NULL or valid pointers to arrays of `n_pairs` C string pointers.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_post_form(
     client: *mut JssClient,
@@ -129,8 +172,8 @@ pub unsafe extern "C" fn jss_client_post_form(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let path = unsafe { cstr(path, "path")? };
+            let client = client_ref(client)?;
+            let path = cstr(path, "path")?;
 
             if n_pairs > MAX_FORM_PAIRS {
                 return Err(FfiError::Limit(format!(
@@ -144,10 +187,10 @@ pub unsafe extern "C" fn jss_client_post_form(
 
             let mut pairs: Vec<(&str, &str)> = Vec::with_capacity(n_pairs);
             for index in 0..n_pairs {
-                let key_ptr = unsafe { *keys.add(index) };
-                let value_ptr = unsafe { *values.add(index) };
-                let key = unsafe { cstr(key_ptr, "keys[i]")? };
-                let value = unsafe { cstr(value_ptr, "values[i]")? };
+                let key_ptr = *keys.add(index);
+                let value_ptr = *values.add(index);
+                let key = cstr(key_ptr, "keys[i]")?;
+                let value = cstr(value_ptr, "values[i]")?;
                 pairs.push((key, value));
             }
 
@@ -156,6 +199,12 @@ pub unsafe extern "C" fn jss_client_post_form(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `method` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `args_json` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_call_method(
     client: *mut JssClient,
@@ -165,12 +214,12 @@ pub unsafe extern "C" fn jss_client_call_method(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let method = unsafe { cstr(method, "method")? };
+            let client = client_ref(client)?;
+            let method = cstr(method, "method")?;
 
             let mut arguments = std::collections::HashMap::new();
             if !args_json.is_null() {
-                let raw = unsafe { cstr(args_json, "args_json")? };
+                let raw = cstr(args_json, "args_json")?;
                 if !raw.trim().is_empty() {
                     let values: std::collections::HashMap<String, serde_json::Value> =
                         serde_json::from_str(raw).map_err(|error| {
@@ -197,6 +246,11 @@ pub unsafe extern "C" fn jss_client_call_method(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` and `name` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_get_doc(
     client: *mut JssClient,
@@ -206,14 +260,19 @@ pub unsafe extern "C" fn jss_client_get_doc(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let name = unsafe { cstr(name, "name")? };
+            let client = client_ref(client)?;
+            let doctype = cstr(doctype, "doctype")?;
+            let name = cstr(name, "name")?;
             block_on(client.inner.get_doc(doctype, name)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` and `data_json` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_create_doc(
     client: *mut JssClient,
@@ -223,9 +282,9 @@ pub unsafe extern "C" fn jss_client_create_doc(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let data_json = unsafe { cstr(data_json, "data_json")? };
+            let client = client_ref(client)?;
+            let doctype = cstr(doctype, "doctype")?;
+            let data_json = cstr(data_json, "data_json")?;
             let data: serde_json::Value = serde_json::from_str(data_json).map_err(|error| {
                 FfiError::Library(JssError::Parse(format!("data_json: {error}")))
             })?;
@@ -234,6 +293,11 @@ pub unsafe extern "C" fn jss_client_create_doc(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype`, `name` and `data_json` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_update_doc(
     client: *mut JssClient,
@@ -244,10 +308,10 @@ pub unsafe extern "C" fn jss_client_update_doc(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let name = unsafe { cstr(name, "name")? };
-            let data_json = unsafe { cstr(data_json, "data_json")? };
+            let client = client_ref(client)?;
+            let doctype = cstr(doctype, "doctype")?;
+            let name = cstr(name, "name")?;
+            let data_json = cstr(data_json, "data_json")?;
             let data: serde_json::Value = serde_json::from_str(data_json).map_err(|error| {
                 FfiError::Library(JssError::Parse(format!("data_json: {error}")))
             })?;
@@ -256,6 +320,11 @@ pub unsafe extern "C" fn jss_client_update_doc(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` and `name` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_delete_doc(
     client: *mut JssClient,
@@ -265,14 +334,22 @@ pub unsafe extern "C" fn jss_client_delete_doc(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let name = unsafe { cstr(name, "name")? };
+            let client = client_ref(client)?;
+            let doctype = cstr(doctype, "doctype")?;
+            let name = cstr(name, "name")?;
             block_on(client.inner.delete_doc(doctype, name)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `file_name`, `doctype`, `docname` and `fieldname` must be NULL or valid NUL-terminated
+///   UTF-8 C strings.
+/// - `content` must be NULL when `content_len == 0`, otherwise a valid pointer to
+///   `content_len` readable bytes.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_upload_file(
     client: *mut JssClient,
@@ -286,14 +363,14 @@ pub unsafe extern "C" fn jss_client_upload_file(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
 
-            let bytes = unsafe { copy_input_bytes(content, content_len)? };
+            let bytes = copy_input_bytes(content, content_len)?;
 
-            let file_name = unsafe { cstr(file_name, "file_name")? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let docname = unsafe { cstr(docname, "docname")? };
-            let fieldname = unsafe { cstr(fieldname, "fieldname")? };
+            let file_name = cstr(file_name, "file_name")?;
+            let doctype = cstr(doctype, "doctype")?;
+            let docname = cstr(docname, "docname")?;
+            let fieldname = cstr(fieldname, "fieldname")?;
 
             block_on(
                 client
@@ -305,6 +382,13 @@ pub unsafe extern "C" fn jss_client_upload_file(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `file_url` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `out_data` and `out_len` must be valid non-null pointers. On success, `*out_data`
+///   receives a heap-allocated buffer of `*out_len` bytes that must be freed with
+///   [`jss_bytes_free`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_download_file(
     client: *mut JssClient,
@@ -314,13 +398,20 @@ pub unsafe extern "C" fn jss_client_download_file(
 ) -> i32 {
     unsafe {
         run_bytes_op(out_data, out_len, || {
-            let client = unsafe { client_ref(client)? };
-            let file_url = unsafe { cstr(file_url, "file_url")? };
+            let client = client_ref(client)?;
+            let file_url = cstr(file_url, "file_url")?;
             block_on(client.inner.download_file(file_url)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype`, `name` and `format` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_data` and `out_len` must be valid non-null pointers. On success, `*out_data`
+///   receives a heap-allocated buffer of `*out_len` bytes that must be freed with
+///   [`jss_bytes_free`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_download_pdf_kartu_piutang(
     client: *mut JssClient,
@@ -333,10 +424,10 @@ pub unsafe extern "C" fn jss_client_download_pdf_kartu_piutang(
 ) -> i32 {
     unsafe {
         run_bytes_op(out_data, out_len, || {
-            let client = unsafe { client_ref(client)? };
-            let doctype = unsafe { cstr(doctype, "doctype")? };
-            let name = unsafe { cstr(name, "name")? };
-            let format = unsafe { cstr(format, "format")? };
+            let client = client_ref(client)?;
+            let doctype = cstr(doctype, "doctype")?;
+            let name = cstr(name, "name")?;
+            let format = cstr(format, "format")?;
             block_on(client.inner.download_pdf_kartu_piutang(
                 doctype,
                 name,
@@ -348,6 +439,11 @@ pub unsafe extern "C" fn jss_client_download_pdf_kartu_piutang(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `report_name` and `filters_json` must be NULL or valid NUL-terminated UTF-8 C strings.
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_run_report(
     client: *mut JssClient,
@@ -357,9 +453,9 @@ pub unsafe extern "C" fn jss_client_run_report(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let report_name = unsafe { cstr(report_name, "report_name")? };
-            let filters_json = unsafe { cstr(filters_json, "filters_json")? };
+            let client = client_ref(client)?;
+            let report_name = cstr(report_name, "report_name")?;
+            let filters_json = cstr(filters_json, "filters_json")?;
             let filters: serde_json::Value =
                 serde_json::from_str(filters_json).map_err(|error| {
                     FfiError::Library(JssError::Parse(format!("filters_json: {error}")))
@@ -369,6 +465,12 @@ pub unsafe extern "C" fn jss_client_run_report(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `query` must be NULL or a valid NUL-terminated UTF-8 C string.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string (optional filter).
+/// - `out_body` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_global_search(
     client: *mut JssClient,
@@ -379,14 +481,18 @@ pub unsafe extern "C" fn jss_client_global_search(
 ) -> i32 {
     unsafe {
         run_string_op(out_body, || {
-            let client = unsafe { client_ref(client)? };
-            let query = unsafe { cstr(query, "query")? };
-            let doctype = unsafe { opt_cstr(doctype, "doctype")? };
+            let client = client_ref(client)?;
+            let query = cstr(query, "query")?;
+            let doctype = opt_cstr(doctype, "doctype")?;
             block_on(client.inner.global_search(query, limit, doctype)).map_err(FfiError::from)
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_boot_sitename(
     client: *mut JssClient,
@@ -394,13 +500,17 @@ pub unsafe extern "C" fn jss_client_boot_sitename(
 ) -> i32 {
     unsafe {
         run_string_op(out, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             let boot = client.inner.boot().ok_or(JssError::NotAuthenticated)?;
             Ok(boot.sitename.clone())
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_boot_user_name(
     client: *mut JssClient,
@@ -408,13 +518,17 @@ pub unsafe extern "C" fn jss_client_boot_user_name(
 ) -> i32 {
     unsafe {
         run_string_op(out, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             let boot = client.inner.boot().ok_or(JssError::NotAuthenticated)?;
             Ok(boot.user.name.clone())
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_boot_user_full_name(
     client: *mut JssClient,
@@ -422,13 +536,17 @@ pub unsafe extern "C" fn jss_client_boot_user_full_name(
 ) -> i32 {
     unsafe {
         run_string_op(out, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             let boot = client.inner.boot().ok_or(JssError::NotAuthenticated)?;
             Ok(boot.user.full_name.clone())
         })
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out_json` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_boot_user_roles(
     client: *mut JssClient,
@@ -436,7 +554,7 @@ pub unsafe extern "C" fn jss_client_boot_user_roles(
 ) -> i32 {
     unsafe {
         run_string_op(out_json, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             let boot = client.inner.boot().ok_or(JssError::NotAuthenticated)?;
             serde_json::to_string(&boot.user.roles)
                 .map_err(|error| FfiError::Library(JssError::Parse(error.to_string())))
@@ -444,6 +562,10 @@ pub unsafe extern "C" fn jss_client_boot_user_roles(
     }
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `out_json` must be a valid non-null pointer to `*mut c_char`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_accessible_doctypes(
     client: *mut JssClient,
@@ -451,13 +573,16 @@ pub unsafe extern "C" fn jss_client_accessible_doctypes(
 ) -> i32 {
     unsafe {
         run_string_op(out_json, || {
-            let client = unsafe { client_ref(client)? };
+            let client = client_ref(client)?;
             serde_json::to_string(&client.inner.accessible_doctypes())
                 .map_err(|error| FfiError::Library(JssError::Parse(error.to_string())))
         })
     }
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_is_developer_mode(client: *mut JssClient) -> i32 {
     run_bool_op(|| {
@@ -466,6 +591,9 @@ pub unsafe extern "C" fn jss_client_is_developer_mode(client: *mut JssClient) ->
     })
 }
 
+/// # Safety
+///
+/// `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_is_read_only(client: *mut JssClient) -> i32 {
     run_bool_op(|| {
@@ -474,6 +602,10 @@ pub unsafe extern "C" fn jss_client_is_read_only(client: *mut JssClient) -> i32 
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_can_read(
     client: *mut JssClient,
@@ -486,6 +618,10 @@ pub unsafe extern "C" fn jss_client_can_read(
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_can_write(
     client: *mut JssClient,
@@ -498,6 +634,10 @@ pub unsafe extern "C" fn jss_client_can_write(
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_can_create(
     client: *mut JssClient,
@@ -510,6 +650,10 @@ pub unsafe extern "C" fn jss_client_can_create(
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_can_submit(
     client: *mut JssClient,
@@ -522,6 +666,10 @@ pub unsafe extern "C" fn jss_client_can_submit(
     })
 }
 
+/// # Safety
+///
+/// - `client` must be a valid pointer from [`jss_client_new`] that has not been freed.
+/// - `doctype` must be NULL or a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_can_delete(
     client: *mut JssClient,
@@ -534,6 +682,11 @@ pub unsafe extern "C" fn jss_client_can_delete(
     })
 }
 
+/// # Safety
+///
+/// `value` must be NULL, or a pointer previously returned by this library via an output
+/// parameter that has not yet been freed. After this call the pointer is invalidated and
+/// must not be used or freed again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_string_free(value: *mut c_char) {
     if value.is_null() {
@@ -545,6 +698,11 @@ pub unsafe extern "C" fn jss_string_free(value: *mut c_char) {
     }));
 }
 
+/// # Safety
+///
+/// `data` must be NULL (when `len == 0`), or a pointer previously returned by this library
+/// via an output parameter with the same `len` value, and has not yet been freed. After this
+/// call the pointer is invalidated and must not be used or freed again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_bytes_free(data: *mut u8, len: usize) {
     if data.is_null() || len == 0 {

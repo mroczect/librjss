@@ -1,3 +1,5 @@
+#![deny(clippy::missing_safety_doc)]
+
 use std::ffi::{CStr, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
@@ -98,6 +100,17 @@ pub(crate) unsafe fn client_mut<'a>(client: *mut JssClient) -> FfiResult<&'a mut
     Ok(unsafe { &mut *client })
 }
 
+/// # Safety
+///
+/// - `cfg` must be NULL or a valid pointer to a [`JssClientConfig`] struct whose
+///   lifetime covers this call.
+/// - All pointer fields within the struct (`base_url`, `auth_kind`, `principal`,
+///   `secret`, `expected_sitename`) must be NULL or valid NUL-terminated UTF-8
+///   C strings.
+///
+/// Returns NULL on error; consult [`jss_last_error`] for details.
+/// On success, the returned pointer must eventually be freed with
+/// [`jss_client_free`
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_new(cfg: *const JssClientConfig) -> *mut JssClient {
     if cfg.is_null() {
@@ -188,6 +201,13 @@ pub unsafe extern "C" fn jss_client_new(cfg: *const JssClientConfig) -> *mut Jss
     }
 }
 
+/// # Safety
+///
+/// `client` must be NULL, or a pointer previously returned by [`jss_client_new`]
+/// that has not yet been freed.
+///
+/// After this call the pointer is invalidated and must not be used or freed
+/// again. Passing an already-freed pointer is undefined behavior.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jss_client_free(client: *mut JssClient) {
     if client.is_null() {
