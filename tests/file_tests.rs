@@ -26,7 +26,7 @@ fn session_auth(email: &str, password: &str) -> AuthMode {
 
 fn token_auth(api_key: &str, api_secret: &str) -> AuthMode {
     AuthMode::Token {
-        api_key: api_key.to_string(),
+        api_key: SecretString::new(api_key.to_owned().into_boxed_str()),
         api_secret: SecretString::new(api_secret.to_owned().into_boxed_str()),
     }
 }
