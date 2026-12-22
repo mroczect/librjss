@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod builder;
 pub mod file;
 pub mod guard;
 pub mod methods;
@@ -19,6 +20,8 @@ use crate::handler::error::JssError;
 use crate::handler::types::SessionInfo;
 use crate::handler::types::boot::FrappeBoot;
 use guard::ReadOnlyGuard;
+
+pub use builder::ClientBuilder;
 
 pub struct RjssClient {
     pub(crate) config: ClientConfig,
