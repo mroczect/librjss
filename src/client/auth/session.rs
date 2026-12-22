@@ -1,5 +1,5 @@
-use crate::api::auth::AuthEndpoints;
 use crate::client::RjssClient;
+use crate::client::transport::TransportRequest;
 use crate::handler::error::JssError;
 use tracing::warn;
 
@@ -17,14 +17,23 @@ pub(crate) async fn ensure_session(client: &mut RjssClient) -> Result<(), JssErr
                 }
                 super::login::login_with_credentials(client, email, password).await?;
                 return Ok(());
-            } else {
-                return Err(JssError::NotAuthenticated);
             }
-        } else {
-            let url = RjssClient::get_logged_user_url(&client.config.base_url)?;
-            client.guard_check(&reqwest::Method::GET, &url)?;
-            let resp = client.http.get(url).send().await?;
-            if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(JssError::NotAuthenticated);
+        }
+
+        let result = client
+            .transport()
+            .execute(
+                TransportRequest::get("/api/method/frappe.auth.get_logged_user"),
+                client.session.as_ref(),
+            )
+            .await;
+
+        match result {
+            Ok(_) => return Ok(()),
+            Err(JssError::ApiError { status, .. }) | Err(JssError::Http { status, .. })
+                if status == http::StatusCode::UNAUTHORIZED =>
+            {
                 warn!(
                     trace_id = client.trace_id,
                     "Session expired, will re-login (attempt {})",
@@ -33,9 +42,8 @@ pub(crate) async fn ensure_session(client: &mut RjssClient) -> Result<(), JssErr
                 client.session = None;
                 attempts += 1;
                 tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            } else {
-                return Ok(());
             }
+            Err(e) => return Err(e),
         }
     }
 }
