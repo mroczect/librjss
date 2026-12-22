@@ -5,6 +5,7 @@ pub mod guard;
 pub mod methods;
 pub mod report;
 pub mod resource;
+pub mod transport;
 
 use reqwest::Client as ReqwestClient;
 use reqwest::Url;
@@ -20,19 +21,19 @@ use crate::handler::error::JssError;
 use crate::handler::types::SessionInfo;
 use crate::handler::types::boot::FrappeBoot;
 use guard::ReadOnlyGuard;
+use transport::{Transport, TransportRequest};
 
 pub use builder::ClientBuilder;
 
 pub struct RjssClient {
     pub(crate) config: ClientConfig,
     pub(crate) http: ReqwestClient,
+    pub(crate) transport: Transport,
     pub(crate) session: Option<SessionInfo>,
     pub(crate) trace_id: String,
     pub(crate) credentials: Option<(SecretString, SecretString)>,
     pub(crate) boot: Option<FrappeBoot>,
-    pub(crate) guard: Option<ReadOnlyGuard>,
 }
-
 impl AuthEndpoints for RjssClient {}
 
 impl RjssClient {
@@ -59,15 +60,103 @@ impl RjssClient {
             "Client created with base_url: {}", config.base_url
         );
 
+        let transport = Transport::new(http.clone(), config.clone(), guard, trace_id.clone());
+
         Ok(RjssClient {
             config,
             http,
+            transport,
             session: None,
             trace_id,
             credentials: None,
             boot: None,
-            guard,
         })
+    }
+    pub(crate) fn transport(&self) -> &Transport {
+        &self.transport
+    }
+
+    pub async fn authenticated_get(&self, path: &str) -> Result<String, JssError> {
+        let response = self
+            .transport
+            .execute(TransportRequest::get(path), self.session.as_ref())
+            .await?;
+        Ok(response.body_string())
+    }
+
+    pub(crate) fn guard_check(&self, method: &reqwest::Method, url: &Url) -> Result<(), JssError> {
+        self.transport.check_guard(method, url)
+    }
+
+    pub fn is_readonly_guard_on(&self) -> bool {
+        self.transport.is_guard_on()
+    }
+
+    pub async fn authenticated_post(
+        &self,
+        path: &str,
+        body_json: &str,
+    ) -> Result<String, JssError> {
+        let response = self
+            .transport
+            .execute(
+                TransportRequest::post_json(path, body_json),
+                self.session.as_ref(),
+            )
+            .await?;
+        Ok(response.body_string())
+    }
+
+    pub async fn authenticated_put(&self, path: &str, body_json: &str) -> Result<String, JssError> {
+        let response = self
+            .transport
+            .execute(
+                TransportRequest::put_json(path, body_json),
+                self.session.as_ref(),
+            )
+            .await?;
+        Ok(response.body_string())
+    }
+
+    pub async fn authenticated_delete(&self, path: &str) -> Result<String, JssError> {
+        let response = self
+            .transport
+            .execute(TransportRequest::delete(path), self.session.as_ref())
+            .await?;
+        Ok(response.body_string())
+    }
+
+    pub async fn post_form(&self, path: &str, form: &[(&str, &str)]) -> Result<String, JssError> {
+        let response = self
+            .transport
+            .execute(
+                TransportRequest::post_form(path, form),
+                self.session.as_ref(),
+            )
+            .await?;
+        Ok(response.body_string())
+    }
+
+    pub async fn download_pdf_kartu_piutang(
+        &self,
+        doctype: &str,
+        name: &str,
+        format: &str,
+        no_letterhead: bool,
+    ) -> Result<Vec<u8>, JssError> {
+        let no_letterhead_val = if no_letterhead { "1" } else { "0" };
+        let path = format!(
+            "/api/method/frappe.utils.print_format.download_pdf?doctype={}&name={}&format={}&no_letterhead={}",
+            urlencoding::encode(doctype),
+            urlencoding::encode(name),
+            urlencoding::encode(format),
+            no_letterhead_val
+        );
+        let response = self
+            .transport
+            .execute(TransportRequest::get(path), self.session.as_ref())
+            .await?;
+        Ok(response.into_bytes())
     }
 
     pub fn base_url(&self) -> &Url {
@@ -84,18 +173,6 @@ impl RjssClient {
 
     pub fn boot(&self) -> Option<&FrappeBoot> {
         self.boot.as_ref()
-    }
-
-    pub(crate) fn guard_check(&self, method: &reqwest::Method, url: &Url) -> Result<(), JssError> {
-        if let Some(guard) = &self.guard {
-            guard.check(method, url)?;
-        }
-
-        Ok(())
-    }
-
-    pub fn is_readonly_guard_on(&self) -> bool {
-        self.guard.is_some()
     }
 
     pub fn can_read(&self, doctype: &str) -> bool {
@@ -175,26 +252,6 @@ impl RjssClient {
         auth::session::ensure_session(self).await
     }
 
-    pub async fn authenticated_get(&self, path: &str) -> Result<String, JssError> {
-        methods::get::authenticated_get(self, path).await
-    }
-
-    pub async fn authenticated_post(
-        &self,
-        path: &str,
-        body_json: &str,
-    ) -> Result<String, JssError> {
-        methods::post::authenticated_post(self, path, body_json).await
-    }
-
-    pub async fn authenticated_put(&self, path: &str, body_json: &str) -> Result<String, JssError> {
-        methods::put::authenticated_put(self, path, body_json).await
-    }
-
-    pub async fn authenticated_delete(&self, path: &str) -> Result<String, JssError> {
-        methods::delete::authenticated_delete(self, path).await
-    }
-
     pub fn user_info_map(
         &self,
     ) -> Option<&std::collections::HashMap<String, crate::handler::types::BootUserInfo>> {
@@ -232,10 +289,6 @@ impl RjssClient {
 
     pub fn is_read_only(&self) -> bool {
         self.boot.as_ref().map(|b| b.read_only).unwrap_or(false)
-    }
-
-    pub async fn post_form(&self, path: &str, form: &[(&str, &str)]) -> Result<String, JssError> {
-        crate::client::methods::post_form::authenticated_post_form(self, path, form).await
     }
 
     pub async fn global_search(
@@ -455,47 +508,5 @@ impl RjssClient {
             &form,
         )
         .await
-    }
-    pub async fn download_pdf_kartu_piutang(
-        &self,
-        doctype: &str,
-        name: &str,
-        format: &str,
-        no_letterhead: bool,
-    ) -> Result<Vec<u8>, JssError> {
-        let no_letterhead_val = if no_letterhead { "1" } else { "0" };
-
-        let path = format!(
-            "/api/method/frappe.utils.print_format.download_pdf?doctype={}&name={}&format={}&no_letterhead={}",
-            urlencoding::encode(doctype),
-            urlencoding::encode(name),
-            urlencoding::encode(format),
-            no_letterhead_val
-        );
-
-        let url = self
-            .config
-            .base_url
-            .join(&path)
-            .map_err(|e| JssError::Parse(format!("Invalid PDF URL: {e}")))?;
-
-        self.config.validate_joined_url(&url)?;
-
-        self.guard_check(&reqwest::Method::GET, &url)?;
-
-        let mut req = self.http.get(url);
-
-        req = crate::client::auth::http_helpers::apply_auth_to_builder(&self.config.auth_mode, req);
-
-        let resp = req.send().await?;
-        let status = resp.status();
-
-        if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            return Err(JssError::from_api_response(status, &body));
-        }
-
-        let bytes = resp.bytes().await?;
-        Ok(bytes.to_vec())
     }
 }
